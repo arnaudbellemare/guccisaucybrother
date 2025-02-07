@@ -31,31 +31,21 @@ def rogers_satchell_volatility(df, periods):
     # Compute the mean of the estimator over the window
     return np.sqrt((v1 * v2 + v3 * v4).mean())
 
-# --- Triple Barrier Labeling Function ---
-def triple_barrier_labeling(prices, multiplier, horizon):
-    """
-    For each price point, look ahead up to `horizon` steps to see whether the price hits:
-       - An upper barrier: price * (1 + multiplier)
-       - A lower barrier: price * (1 - multiplier)
-    Returns an array of labels:
-       1  if upward barrier is hit,
-      -1  if downward barrier is hit,
-       0  if neither barrier is reached.
-    """
+def triple_barrier_labeling_no_horizon(prices, multiplier):
     n = len(prices)
     labels = np.zeros(n)
-    for i in range(n - horizon):
-        base_price = prices[i]
-        upper_barrier = base_price * (1 + multiplier)
-        lower_barrier = base_price * (1 - multiplier)
-        for j in range(i + 1, i + horizon):
-            if prices[j] >= upper_barrier:
-                labels[i] = 1
-                break
-            elif prices[j] <= lower_barrier:
-                labels[i] = -1
-                break
+    base = prices[0]
+    for i in range(1, n):
+        if prices[i] >= base * (1 + multiplier):
+            labels[i] = 1
+            base = prices[i]  # Reset base
+        elif prices[i] <= base * (1 - multiplier):
+            labels[i] = -1
+            base = prices[i]  # Reset base
+        else:
+            labels[i] = labels[i-1]
     return labels
+
 
 # --- Process Ticker Data ---
 def process_ticker_data(df, ema_window):
