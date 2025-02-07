@@ -13,7 +13,7 @@ ema_window = st.sidebar.number_input("EMA Window for Chart", min_value=1, max_va
 
 # --- Function to Fetch Data via ccxt ---
 def fetch_data(symbol, timeframe="1m", lookback_minutes=1440):
-    exchange = ccxt.binance()  # Using Binance public API
+    exchange = ccxt.kraken()  # Using Binance public API
     now = exchange.milliseconds()
     since = now - lookback_minutes * 60 * 1000
     data = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since)
