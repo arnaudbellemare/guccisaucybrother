@@ -3,7 +3,6 @@ import pandas as pd
 import numpy as np
 import ccxt
 import matplotlib.pyplot as plt
-from datetime import datetime
 
 st.title("Auto Labeling with Ticker Data")
 
@@ -14,7 +13,7 @@ ema_window = st.sidebar.number_input("EMA Window for Chart", min_value=1, max_va
 
 # --- Function to Fetch Data via ccxt ---
 def fetch_data(symbol, timeframe="1m", lookback_minutes=1440):
-    exchange = ccxt.kraken()  # Using Binance public API
+    exchange = ccxt.binance()  # Using Binance public API
     now = exchange.milliseconds()
     since = now - lookback_minutes * 60 * 1000
     data = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since)
@@ -31,43 +30,30 @@ def rogers_satchell_volatility(df, periods):
     # Compute the mean of the estimator over the window
     return np.sqrt((v1 * v2 + v3 * v4).mean())
 
+# --- Auto Labeling Without Horizon ---
 def auto_labeling_no_horizon(data_list, timestamp_list, w):
     """
-    Auto labeling function that assigns labels based on dynamic thresholds.
-    It updates the base price whenever a significant price move is detected.
+    Auto labeling function that assigns labels based on dynamic thresholds without a fixed horizon.
     
-    Args:
-        data_list (list or np.array): List of price data.
-        timestamp_list (list or np.array): List of corresponding timestamps.
-        w (float): Threshold multiplier for determining significant moves.
-        
-    Returns:
-        labels (np.array): Array of labels (1 for upward, -1 for downward moves).
-        timestamp2label_dict (dict): Dictionary mapping timestamps to labels.
+    For each data point, it updates the base price when a significant move (determined by multiplier w) is detected.
     """
     labels = np.zeros(len(data_list))
-    # Set the first point's label to neutral (0)
     base_price = data_list[0]
     current_label = 0
     labels[0] = current_label
 
     for i in range(1, len(data_list)):
-        # If price increases significantly from the current base, label as upward
         if data_list[i] >= base_price * (1 + w):
             current_label = 1
-            base_price = data_list[i]  # update base price
-        # If price decreases significantly from the current base, label as downward
+            base_price = data_list[i]  # update base price on upward move
         elif data_list[i] <= base_price * (1 - w):
             current_label = -1
-            base_price = data_list[i]  # update base price
-        # Otherwise, continue with the current label
+            base_price = data_list[i]  # update base price on downward move
         labels[i] = current_label
 
-    # Create a mapping from timestamp to label for reference
+    # Create a mapping from timestamp to label (if needed)
     timestamp2label_dict = {timestamp_list[i]: labels[i] for i in range(len(timestamp_list))}
     return labels, timestamp2label_dict
-
-
 
 # --- Process Ticker Data ---
 def process_ticker_data(df, ema_window):
@@ -83,8 +69,8 @@ def process_ticker_data(df, ema_window):
     st.write(f"Recommended threshold multiplier based on volatility: {recommended_multiplier:.5f}")
     
     prices = df["close"].values.astype(np.float64)
-    horizon = 60  # Fixed horizon (can be adjusted)
-    labels = triple_barrier_labeling(prices, recommended_multiplier, horizon)
+    # Use auto_labeling_no_horizon to label data without a fixed horizon
+    labels, _ = auto_labeling_no_horizon(prices, df["stamp"].values, recommended_multiplier)
     
     # Compute EMA using pandas
     ema = pd.Series(prices).ewm(span=ema_window, adjust=False).mean().values
