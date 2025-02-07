@@ -31,20 +31,42 @@ def rogers_satchell_volatility(df, periods):
     # Compute the mean of the estimator over the window
     return np.sqrt((v1 * v2 + v3 * v4).mean())
 
-def triple_barrier_labeling_no_horizon(prices, multiplier):
-    n = len(prices)
-    labels = np.zeros(n)
-    base = prices[0]
-    for i in range(1, n):
-        if prices[i] >= base * (1 + multiplier):
-            labels[i] = 1
-            base = prices[i]  # Reset base
-        elif prices[i] <= base * (1 - multiplier):
-            labels[i] = -1
-            base = prices[i]  # Reset base
-        else:
-            labels[i] = labels[i-1]
-    return labels
+def auto_labeling_no_horizon(data_list, timestamp_list, w):
+    """
+    Auto labeling function that assigns labels based on dynamic thresholds.
+    It updates the base price whenever a significant price move is detected.
+    
+    Args:
+        data_list (list or np.array): List of price data.
+        timestamp_list (list or np.array): List of corresponding timestamps.
+        w (float): Threshold multiplier for determining significant moves.
+        
+    Returns:
+        labels (np.array): Array of labels (1 for upward, -1 for downward moves).
+        timestamp2label_dict (dict): Dictionary mapping timestamps to labels.
+    """
+    labels = np.zeros(len(data_list))
+    # Set the first point's label to neutral (0)
+    base_price = data_list[0]
+    current_label = 0
+    labels[0] = current_label
+
+    for i in range(1, len(data_list)):
+        # If price increases significantly from the current base, label as upward
+        if data_list[i] >= base_price * (1 + w):
+            current_label = 1
+            base_price = data_list[i]  # update base price
+        # If price decreases significantly from the current base, label as downward
+        elif data_list[i] <= base_price * (1 - w):
+            current_label = -1
+            base_price = data_list[i]  # update base price
+        # Otherwise, continue with the current label
+        labels[i] = current_label
+
+    # Create a mapping from timestamp to label for reference
+    timestamp2label_dict = {timestamp_list[i]: labels[i] for i in range(len(timestamp_list))}
+    return labels, timestamp2label_dict
+
 
 
 # --- Process Ticker Data ---
